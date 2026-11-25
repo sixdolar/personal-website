@@ -1,5 +1,5 @@
 {
-  "root": "frontend",
+  "root directory": "frontend",
   "buildCommand": "npm run build",
   "outputDirectory": "dist"
 }
