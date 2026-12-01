@@ -9,69 +9,40 @@
     </div>
     
     <div class="hero-content">
+      <!-- 欢迎小标签 -->
       <div class="hero-badge animate-float">
         <span class="badge-dot"></span>
-        <span>Welcome to my portfolio</span>
+        <span>✨ Welcome & have fun ✨</span>
       </div>
       
+      <!-- MyWeb 标题 - 鼠标悬停字母动画 -->
       <h1 class="hero-title">
-        <span class="title-line">Hi, I'm</span>
-        <span class="title-name text-gradient">{{ profile?.fullName || 'Your Name' }}</span>
+        <span 
+          v-for="(char, index) in titleChars" 
+          :key="index"
+          class="title-char"
+          :class="{ hover: hoveredIndex === index }"
+          @mouseenter="onCharHover(index)"
+          @mouseleave="hoveredIndex = -1"
+        >
+          {{ char }}
+        </span>
       </h1>
       
-      <p class="hero-subtitle">
-        {{ profile?.title || 'Full Stack Developer' }}
-      </p>
-      
-      <p class="hero-description">
-        {{ profile?.bio?.substring(0, 150) || 'Passionate about creating amazing web experiences' }}...
-      </p>
-      
-      <div class="hero-actions">
-        <a href="#projects" class="btn btn-primary">
-          <span>查看作品</span>
-          <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
-        </a>
-<!--        <a href="#contact" class="btn btn-secondary">联系我</a>-->
-      </div>
-      
-      <div class="hero-stats">
-        <div class="stat-item">
-          <span class="stat-value">{{ skills.length }}+</span>
-          <span class="stat-label">技术技能</span>
+      <!-- 互动玩具 - 弹弹球 -->
+      <div 
+        class="toy-container"
+        ref="toyRef"
+        @mousemove="onToyMouseMove"
+        @mouseleave="onToyMouseLeave"
+        @click="onToyClick"
+      >
+        <canvas ref="canvasRef" class="toy-canvas"></canvas>
+        <div class="toy-tip" :class="{ fade: ballCount > 0 }">
+          🎱 点击添加小球 · 移动鼠标试试
         </div>
-        <div class="stat-divider"></div>
-        <div class="stat-item">
-          <span class="stat-value">{{ projects.length }}+</span>
-          <span class="stat-label">项目经验</span>
-        </div>
-        <div class="stat-divider"></div>
-        <div class="stat-item">
-          <span class="stat-value">{{ hobbies.length }}+</span>
-          <span class="stat-label">兴趣爱好</span>
-        </div>
-      </div>
-    </div>
-    
-    <div class="hero-image">
-      <div class="image-container">
-        <div class="image-glow"></div>
-        <img 
-          :src="profile?.avatarUrl || 'https://api.dicebear.com/9.x/avataaars-neutral/svg?seed=Riley'"
-          alt="Profile"
-          class="profile-image"
-        />
-        <div class="floating-card card-1">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
-          <span>Code</span>
-        </div>
-        <div class="floating-card card-2">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-          <span>Design</span>
-        </div>
-        <div class="floating-card card-3">
-          <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
-          <span>Web</span>
+        <div class="toy-score" :class="{ show: ballCount > 0 }">
+          {{ ballCount }} balls
         </div>
       </div>
     </div>
@@ -86,21 +57,251 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
-import { useProfileStore } from '@/stores/profile'
-import { useSkillsStore } from '@/stores/skills'
-import { useProjectsStore } from '@/stores/projects'
-import { useHobbiesStore } from '@/stores/hobbies'
+import { ref, onMounted, onUnmounted } from 'vue'
 
-const profileStore = useProfileStore()
-const skillsStore = useSkillsStore()
-const projectsStore = useProjectsStore()
-const hobbiesStore = useHobbiesStore()
+const titleChars = 'MyWeb'.split('')
+const hoveredIndex = ref(-1)
+const canvasRef = ref(null)
+const toyRef = ref(null)
+const ballCount = ref(0)
 
-const profile = computed(() => profileStore.profile)
-const skills = computed(() => skillsStore.skills)
-const projects = computed(() => projectsStore.projects)
-const hobbies = computed(() => hobbiesStore.hobbies)
+let ctx = null
+let balls = []
+let animationId = null
+let mouse = { x: 0, y: 0, active: false }
+let width = 0
+let height = 0
+
+const colors = [
+  '#6366f1', // 紫
+  '#ec4899', // 粉
+  '#8b5cf6', // 亮紫
+  '#06b6d4', // 青
+  '#f59e0b', // 琥珀
+  '#10b981', // 绿
+  '#f43f5e', // 玫红
+]
+
+class Ball {
+  constructor(x, y) {
+    this.x = x
+    this.y = y
+    this.radius = Math.random() * 15 + 12
+    this.color = colors[Math.floor(Math.random() * colors.length)]
+    this.vx = (Math.random() - 0.5) * 8
+    this.vy = (Math.random() - 0.5) * 8
+    this.gravity = 0.25
+    this.friction = 0.99
+    this.bounce = 0.75
+    this.glow = Math.random() * 10 + 5
+  }
+
+  update() {
+    // 重力
+    this.vy += this.gravity
+    
+    // 摩擦力
+    this.vx *= this.friction
+    this.vy *= this.friction
+    
+    // 鼠标吸引/排斥
+    if (mouse.active) {
+      const dx = mouse.x - this.x
+      const dy = mouse.y - this.y
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      if (dist < 150 && dist > 0) {
+        const force = (150 - dist) / 150 * 0.8
+        this.vx += (dx / dist) * force
+        this.vy += (dy / dist) * force
+      }
+    }
+    
+    // 更新位置
+    this.x += this.vx
+    this.y += this.vy
+    
+    // 边界碰撞
+    if (this.x - this.radius < 0) {
+      this.x = this.radius
+      this.vx *= -this.bounce
+    }
+    if (this.x + this.radius > width) {
+      this.x = width - this.radius
+      this.vx *= -this.bounce
+    }
+    if (this.y - this.radius < 0) {
+      this.y = this.radius
+      this.vy *= -this.bounce
+    }
+    if (this.y + this.radius > height) {
+      this.y = height - this.radius
+      this.vy *= -this.bounce
+      // 地面摩擦
+      this.vx *= 0.95
+    }
+  }
+
+  draw(ctx) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2)
+    
+    // 渐变填充
+    const gradient = ctx.createRadialGradient(
+      this.x - this.radius * 0.3,
+      this.y - this.radius * 0.3,
+      0,
+      this.x,
+      this.y,
+      this.radius
+    )
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 0.4)')
+    gradient.addColorStop(0.3, this.color)
+    gradient.addColorStop(1, this.color)
+    
+    ctx.fillStyle = gradient
+    ctx.shadowBlur = this.glow
+    ctx.shadowColor = this.color
+    ctx.fill()
+    ctx.restore()
+  }
+}
+
+// 球与球之间的碰撞检测
+const checkCollisions = () => {
+  for (let i = 0; i < balls.length; i++) {
+    for (let j = i + 1; j < balls.length; j++) {
+      const b1 = balls[i]
+      const b2 = balls[j]
+      const dx = b2.x - b1.x
+      const dy = b2.y - b1.y
+      const dist = Math.sqrt(dx * dx + dy * dy)
+      const minDist = b1.radius + b2.radius
+      
+      if (dist < minDist && dist > 0) {
+        // 碰撞响应
+        const angle = Math.atan2(dy, dx)
+        const sin = Math.sin(angle)
+        const cos = Math.cos(angle)
+        
+        // 旋转速度
+        const vx1 = b1.vx * cos + b1.vy * sin
+        const vy1 = b1.vy * cos - b1.vx * sin
+        const vx2 = b2.vx * cos + b2.vy * sin
+        const vy2 = b2.vy * cos - b2.vx * sin
+        
+        // 交换x方向速度
+        b1.vx = vx2 * cos - vy1 * sin
+        b1.vy = vy1 * cos + vx2 * sin
+        b2.vx = vx1 * cos - vy2 * sin
+        b2.vy = vy2 * cos + vx1 * sin
+        
+        // 分离重叠的球
+        const overlap = minDist - dist
+        const sepX = (overlap / 2) * cos
+        const sepY = (overlap / 2) * sin
+        b1.x -= sepX
+        b1.y -= sepY
+        b2.x += sepX
+        b2.y += sepY
+      }
+    }
+  }
+}
+
+const initCanvas = () => {
+  const canvas = canvasRef.value
+  const container = toyRef.value
+  if (!canvas || !container) return
+  
+  const rect = container.getBoundingClientRect()
+  width = rect.width
+  height = rect.height
+  canvas.width = width
+  canvas.height = height
+  ctx = canvas.getContext('2d')
+  
+  // 初始放几个球
+  for (let i = 0; i < 5; i++) {
+    balls.push(new Ball(
+      Math.random() * (width - 100) + 50,
+      Math.random() * (height - 100) + 50
+    ))
+  }
+  ballCount.value = balls.length
+}
+
+const animate = () => {
+  if (!ctx || !canvasRef.value) return
+  
+  ctx.clearRect(0, 0, width, height)
+  
+  // 更新和绘制球
+  balls.forEach(b => {
+    b.update()
+    b.draw(ctx)
+  })
+  
+  // 碰撞检测
+  checkCollisions()
+  
+  ballCount.value = balls.length
+  
+  animationId = requestAnimationFrame(animate)
+}
+
+const onCharHover = (index) => {
+  hoveredIndex.value = index
+}
+
+const onToyMouseMove = (e) => {
+  const rect = toyRef.value.getBoundingClientRect()
+  mouse.x = e.clientX - rect.left
+  mouse.y = e.clientY - rect.top
+  mouse.active = true
+}
+
+const onToyMouseLeave = () => {
+  mouse.active = false
+}
+
+const onToyClick = (e) => {
+  const rect = toyRef.value.getBoundingClientRect()
+  const x = e.clientX - rect.left
+  const y = e.clientY - rect.top
+  
+  // 点击添加 3 个球
+  for (let i = 0; i < 3; i++) {
+    if (balls.length < 60) {
+      balls.push(new Ball(x, y))
+    }
+  }
+}
+
+const handleResize = () => {
+  const canvas = canvasRef.value
+  const container = toyRef.value
+  if (!canvas || !container) return
+  
+  const rect = container.getBoundingClientRect()
+  width = rect.width
+  height = rect.height
+  canvas.width = width
+  canvas.height = height
+}
+
+onMounted(() => {
+  initCanvas()
+  animate()
+  window.addEventListener('resize', handleResize)
+})
+
+onUnmounted(() => {
+  if (animationId) {
+    cancelAnimationFrame(animationId)
+  }
+  window.removeEventListener('resize', handleResize)
+})
 </script>
 
 <style scoped>
@@ -108,7 +309,7 @@ const hobbies = computed(() => hobbiesStore.hobbies)
   min-height: 100vh;
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   padding: 0 5%;
   position: relative;
   overflow: hidden;
@@ -124,7 +325,7 @@ const hobbies = computed(() => hobbiesStore.hobbies)
   position: absolute;
   border-radius: 50%;
   filter: blur(80px);
-  opacity: 0.5;
+  opacity: 0.4;
 }
 
 .orb-1 {
@@ -166,20 +367,23 @@ const hobbies = computed(() => hobbiesStore.hobbies)
 .hero-content {
   position: relative;
   z-index: 1;
-  max-width: 600px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 
 .hero-badge {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  padding: 0.5rem 1.25rem;
   background: rgba(99, 102, 241, 0.1);
   border: 1px solid rgba(99, 102, 241, 0.2);
   border-radius: 2rem;
   font-size: 0.9rem;
   color: var(--primary);
-  margin-bottom: 1.5rem;
+  margin-bottom: 2rem;
 }
 
 .badge-dot {
@@ -190,134 +394,113 @@ const hobbies = computed(() => hobbiesStore.hobbies)
   animation: pulse 2s infinite;
 }
 
+/* ===== MyWeb 标题动效 ===== */
 .hero-title {
-  font-size: 4rem;
-  font-weight: 700;
-  line-height: 1.1;
-  margin-bottom: 1rem;
-}
-
-.title-line {
-  display: block;
-  color: var(--gray);
-  font-size: 1.5rem;
-  font-weight: 400;
-}
-
-.title-name {
-  display: block;
-  font-size: 4.5rem;
-}
-
-.hero-subtitle {
-  font-size: 1.5rem;
-  color: var(--accent);
-  margin-bottom: 1rem;
-  font-weight: 500;
-}
-
-.hero-description {
-  font-size: 1.1rem;
-  color: var(--gray);
-  margin-bottom: 2rem;
-  line-height: 1.8;
-}
-
-.hero-actions {
+  font-size: 7rem;
+  font-weight: 800;
+  line-height: 1;
+  margin-bottom: 2.5rem;
   display: flex;
-  gap: 1rem;
-  margin-bottom: 3rem;
+  gap: 0.08em;
+  justify-content: center;
+  cursor: default;
+  user-select: none;
 }
 
-.hero-stats {
-  display: flex;
-  align-items: center;
-  gap: 2rem;
+.title-char {
+  display: inline-block;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), filter 0.25s ease;
+  transform-origin: center bottom;
+  /* 持续的呼吸浮动动画 */
+  animation: titleBreathe 3.5s ease-in-out infinite;
 }
 
-.stat-item {
-  text-align: center;
+.title-char:nth-child(1) { animation-delay: 0s; }
+.title-char:nth-child(2) { animation-delay: 0.15s; }
+.title-char:nth-child(3) { animation-delay: 0.3s; }
+.title-char:nth-child(4) { animation-delay: 0.45s; }
+.title-char:nth-child(5) { animation-delay: 0.6s; }
+
+@keyframes titleBreathe {
+  0%, 100% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 4px 12px rgba(99, 102, 241, 0.2));
+  }
+  50% {
+    transform: translateY(-10px) scale(1.03);
+    filter: drop-shadow(0 12px 24px rgba(99, 102, 241, 0.35));
+  }
 }
 
-.stat-value {
-  display: block;
-  font-size: 2rem;
-  font-weight: 700;
-  color: var(--light);
+.title-char.hover {
+  transform: translateY(-28px) scale(1.25) rotate(-10deg) !important;
+  filter: drop-shadow(0 20px 40px rgba(236, 72, 153, 0.5)) !important;
+  animation: none !important;
 }
 
-.stat-label {
-  font-size: 0.9rem;
-  color: var(--gray);
+.title-char:nth-child(even).hover {
+  transform: translateY(-28px) scale(1.25) rotate(10deg) !important;
 }
 
-.stat-divider {
-  width: 1px;
-  height: 40px;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.hero-image {
+/* ===== 弹弹球玩具 ===== */
+.toy-container {
   position: relative;
-  z-index: 1;
+  width: 100%;
+  max-width: 600px;
+  height: 320px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 1.5rem;
+  overflow: hidden;
+  cursor: pointer;
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
-.image-container {
-  position: relative;
-  width: 400px;
-  height: 400px;
+.toy-container:hover {
+  border-color: rgba(99, 102, 241, 0.35);
+  box-shadow: 0 0 50px rgba(99, 102, 241, 0.12);
 }
 
-.image-glow {
-  position: absolute;
-  inset: -20px;
-  background: var(--gradient-1);
-  border-radius: 50%;
-  opacity: 0.3;
-  filter: blur(40px);
-  animation: pulse 4s ease-in-out infinite;
-}
-
-.profile-image {
+.toy-canvas {
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  border-radius: 50%;
-  border: 4px solid rgba(255, 255, 255, 0.1);
-  position: relative;
-  z-index: 1;
+  display: block;
 }
 
-.floating-card {
+.toy-tip {
   position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.75rem 1rem;
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  border-radius: 1rem;
-  font-size: 0.9rem;
-  z-index: 2;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: var(--gray);
+  font-size: 0.95rem;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+  opacity: 0.5;
+  white-space: nowrap;
 }
 
-.card-1 {
-  top: 20px;
-  right: -30px;
-  animation: float 5s ease-in-out infinite;
+.toy-tip.fade {
+  opacity: 0;
 }
 
-.card-2 {
-  bottom: 100px;
-  left: -40px;
-  animation: float 6s ease-in-out infinite 1s;
+.toy-score {
+  position: absolute;
+  bottom: 12px;
+  right: 16px;
+  font-size: 0.8rem;
+  color: var(--primary);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+  font-family: 'Courier New', monospace;
 }
 
-.card-3 {
-  bottom: 20px;
-  right: 20px;
-  animation: float 4s ease-in-out infinite 0.5s;
+.toy-score.show {
+  opacity: 0.7;
 }
 
 .scroll-indicator {
@@ -359,61 +542,23 @@ const hobbies = computed(() => hobbiesStore.hobbies)
   100% { opacity: 0; transform: translateX(-50%) translateY(10px); }
 }
 
-@media (max-width: 1024px) {
-  .hero {
-    flex-direction: column;
-    text-align: center;
-    padding-top: 100px;
-    gap: 3rem;
+@media (max-width: 768px) {
+  .hero-title {
+    font-size: 4.5rem;
   }
   
-  .hero-content {
-    max-width: 100%;
-  }
-  
-  .hero-actions {
-    justify-content: center;
-  }
-  
-  .hero-stats {
-    justify-content: center;
-  }
-  
-  .image-container {
-    width: 300px;
-    height: 300px;
-  }
-  
-  .floating-card {
-    display: none;
+  .toy-container {
+    height: 240px;
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 480px) {
   .hero-title {
-    font-size: 2.5rem;
+    font-size: 3.2rem;
   }
   
-  .title-name {
-    font-size: 3rem;
-  }
-  
-  .hero-subtitle {
-    font-size: 1.2rem;
-  }
-  
-  .hero-actions {
-    flex-direction: column;
-  }
-  
-  .hero-stats {
-    flex-direction: column;
-    gap: 1rem;
-  }
-  
-  .stat-divider {
-    width: 60px;
-    height: 1px;
+  .toy-container {
+    height: 200px;
   }
 }
 </style>

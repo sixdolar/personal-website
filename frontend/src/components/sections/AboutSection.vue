@@ -17,10 +17,6 @@
               class="about-img"
             />
           </div>
-          <div class="experience-badge">
-            <span class="exp-number">3+</span>
-            <span class="exp-text">年经验</span>
-          </div>
         </div>
         
         <div class="about-text">
